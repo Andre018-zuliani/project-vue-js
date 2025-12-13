@@ -1,6 +1,60 @@
 import { ref } from "vue";
 import { parse } from "papaparse";
 
+/**
+ * Clean parsed CSV row -> standard keys used by UI
+ */
+function cleanParticipantData(rows) {
+  return (rows || [])
+    .map((r) => {
+      const Nama = (r.Nama || r.name || r.Name || "").toString().trim();
+      const Status = (r.Status || r.status || "").toString().trim();
+      const live =
+        r["Live Session"] ||
+        r["LiveSession"] ||
+        r.live ||
+        r["Live Session "] ||
+        "0x";
+      const rawProg = (r.Progres || r.progres || r.Progress || "")
+        .toString()
+        .trim();
+      const pct = parseFloat(rawProg.replace(/[^0-9.-]+/g, "")) || 0;
+      return {
+        Nama,
+        Status,
+        "Live Session": (live || "0x").toString().trim(),
+        Progres: pct, // numeric (for sorting)
+        ProgresText: rawProg || `${pct}%`, // original/text form for display
+      };
+    })
+    .filter((p) => p.Nama); // buang baris tanpa nama
+}
+
+/**
+ * Fetch and parse CSV from public/data/participants.csv
+ * Make sure file is at: public/data/participants.csv
+ */
+export async function fetchParticipants(filePath = "/data/participants.csv") {
+  const res = await fetch(filePath);
+  if (!res.ok)
+    throw new Error(
+      `Gagal memuat ${filePath} (pastikan file ada di public/data/)`
+    );
+  const csvText = await res.text();
+
+  return new Promise((resolve, reject) => {
+    parse(csvText, {
+      header: true,
+      skipEmptyLines: true,
+      complete: (results) => {
+        const cleaned = cleanParticipantData(results.data);
+        resolve(cleaned);
+      },
+      error: (err) => reject(err),
+    });
+  });
+}
+
 const participantsService = {
   participants: ref([]),
 
@@ -53,13 +107,5 @@ const participantsService = {
     });
   },
 };
-
-export async function fetchParticipants() {
-  // pastikan participants.json ada di: public/data/participants.json
-  const res = await fetch("/data/participants.json");
-  if (!res.ok) throw new Error("Gagal memuat participants.json");
-  const data = await res.json();
-  return data;
-}
 
 export default participantsService;

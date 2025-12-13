@@ -13,14 +13,14 @@
 export default {
   data() {
     return {
-      searchQuery: ''
+      searchQuery: "",
     };
   },
   methods: {
     filterParticipants() {
-      this.$emit('filter', this.searchQuery);
-    }
-  }
+      this.$emit("filter", this.searchQuery);
+    },
+  },
 };
 </script>
 
